@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Calculadora de Compra • Massoni Gás & Água</title>
+<style>
+  :root{
+    --bg:#0f172a; --card:#111827; --muted:#94a3b8; --line:#1f2937;
+    --ok:#16a34a; --warn:#e11d48; --accent:#22d3ee; --white:#e5e7eb;
+    --yellow:#eab308;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:linear-gradient(180deg,#0b1220,#0a0f1c 40%,#0b1220);
+       color:var(--white);font:500 16px/1.35 "Inter",system-ui,Segoe UI,Arial}
+  .wrap{max-width:980px;margin:auto;padding:28px 18px}
+  h1{font-size:clamp(20px,2.8vw,30px);margin:0 0 16px;font-weight:800;letter-spacing:.2px}
+  .card{background:rgba(17,24,39,.85);backdrop-filter: blur(6px);
+        border:1px solid #243042;border-radius:18px;padding:18px}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:10px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+  th{text-align:left;color:var(--muted);font-weight:700;font-size:14px}
+  td:last-child, th:last-child{text-align:right}
+  .row-total{font-variant-numeric:tabular-nums}
+  input[type="number"], input[type="text"], textarea{
+      width:100%;padding:10px;border-radius:10px;border:1px solid #2a3546;
+      background:#0b1323;color:var(--white);outline:none;font-weight:600
+  }
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button{appearance:none;margin:0}
+  /* Destaque amarelo apenas para a coluna de quantidade */
+  td:nth-child(3) input[type="number"][data-kind="qtd"]{
+      border-color: var(--yellow);
+      box-shadow: 0 0 0 2px rgba(234,179,8,.15) inset;
+  }
+  td:nth-child(3) input[type="number"][data-kind="qtd"]:focus{
+      box-shadow: 0 0 0 2px rgba(234,179,8,.35) inset, 0 0 0 3px rgba(234,179,8,.18);
+  }
+  .grid{display:grid;gap:14px}
+  .grid-2{grid-template-columns:1fr 1fr}
+  .foot{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+  .kpi{background:#0b1323;border:1px solid #233046;border-radius:14px;padding:14px}
+  .kpi h3{margin:0 0 6px;color:var(--muted);font:700 12px/1.2 Inter,system-ui}
+  .kpi .val{font:800 20px/1.1 Inter,system-ui;letter-spacing:.2px}
+  .kpi.ok  .val{color:var(--ok)}
+  .kpi.warn .val{color:var(--warn)}
+  .toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 0}
+  button{cursor:pointer;border:1px solid #233046;background:#0b1323;color:var(--white);
+         padding:10px 14px;border-radius:12px;font-weight:700}
+  button:hover{border-color:#2f415a}
+  .accent{border-color:#0ea5b7; box-shadow:0 0 0 2px rgba(34,211,238,.12) inset}
+  .whats{border-color:#25D366}
+  .muted{color:var(--muted);font-size:13px}
+  tfoot td{border-bottom:none}
+  .right{text-align:right}
+  .badge{display:inline-block;padding:.2rem .55rem;border:1px solid #233046;border-radius:999px;font-size:12px;color:var(--muted)}
+  textarea{min-height:84px;border:1px solid #233046;border-radius:12px}
+  @media (max-width:720px){
+    .grid-2{grid-template-columns:1fr}
+    td:nth-child(2),th:nth-child(2){min-width:120px}
+    td:nth-child(3),th:nth-child(3){min-width:110px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Calculadora de Compra de Águas</h1>
+  <div class="card">
+    <div class="muted" style="margin-bottom:10px">
+      Edite os custos, informe as quantidades e o valor pago. Os totais são calculados automaticamente.
+      <span class="badge">Ctrl/⌘+S para salvar custos</span>
+    </div>
+
+    <table id="tbl">
+      <thead>
+        <tr>
+          <th style="width:38%">Produto</th>
+          <th style="width:20%">Custo (R$)</th>
+          <th style="width:18%">Qtd</th>
+          <th>Valor Total</th>
+        </tr>
+      </thead>
+      <tbody id="body"></tbody>
+      <tfoot>
+        <tr>
+          <td colspan="3" class="right"><strong>Valor total da compra</strong></td>
+          <td id="totalCompra" class="row-total">R$ 0,00</td>
+        </tr>
+        <tr>
+          <td colspan="3" class="right"><strong>Valor pago em dinheiro</strong></td>
+          <td>
+            <!-- Com máscara BRL -->
+            <input type="text" id="pago" inputmode="numeric" placeholder="R$ 0,00" />
+          </td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <div class="foot">
+      <div class="kpi" id="kSaldo">
+        <h3>SALDO PENDENTE</h3>
+        <div class="val" id="saldo">R$ 0,00</div>
+        <div class="muted" id="statusMsg">Digite o valor pago para ver o saldo.</div>
+      </div>
+      <div class="grid grid-2">
+        <div class="kpi">
+          <h3>ITENS (QTD TOTAL)</h3>
+          <div class="val" id="qtdTotal">0</div>
+        </div>
+        <div class="kpi">
+          <h3>TICKET MÉDIO POR ITEM</h3>
+          <div class="val" id="ticket">R$ 0,00</div>
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-top:14px">
+      <label for="obs" class="muted" style="display:block;margin-bottom:6px"><strong>Observações</strong> (opcional)</label>
+      <textarea id="obs" placeholder="Ex.: Devolveu um galao e esta devendo 1 completo"></textarea>
+    </div>
+
+    <div class="toolbar">
+      <button id="salvar" class="accent">Salvar custos (local)</button>
+      <button id="limpar">Limpar quantidades</button>
+      <button id="reset">Restaurar custos padrão</button>
+      <button onclick="window.print()">Imprimir</button>
+      <button id="btnWhats" class="whats">Enviar resumo no WhatsApp</button>
+    </div>
+  </div>
+
+  <p class="muted" style="margin-top:10px">
+    Dica: você pode digitar só números no campo “Valor pago”; eu formatarei para <em>R$</em> automaticamente.
+  </p>
+</div>
+
+<script>
+/* ====== Modelo dos produtos ====== */
+const PRODUTOS_DEFAULT = [
+  { nome: "Água 20L Refil",      custo: 5.60 },
+  { nome: "Água 10L Refil",      custo: 5.40 },
+  { nome: "Água 1,5L",           custo:10.50 },
+  { nome: "Água 510ml s/ gás",   custo: 9.50 },
+  { nome: "Água 510ml c/ gás",   custo:17.00 },
+  { nome: "Galão 20 litros",     custo:12.00 },
+  { nome: "Galão 10 litros",     custo:12.00 }
+];
+
+const BRL = new Intl.NumberFormat("pt-BR", { style:"currency", currency:"BRL" });
+
+const elBody = document.getElementById("body");
+const elTotalCompra = document.getElementById("totalCompra");
+const elPago = document.getElementById("pago");
+const elSaldo = document.getElementById("saldo");
+const elKSaldo = document.getElementById("kSaldo");
+const elStatusMsg = document.getElementById("statusMsg");
+const elQtdTotal = document.getElementById("qtdTotal");
+const elTicket = document.getElementById("ticket");
+const elObs = document.getElementById("obs");
+const WHATS_NUMBER = "5511992257643"; // 55 + 11 + 99225-7643
+
+function lerCustosSalvos(){
+  try{
+    const raw = localStorage.getItem("custos_agua_massoni");
+    if(!raw) return null;
+    const arr = JSON.parse(raw);
+    if(!Array.isArray(arr) || arr.length === 0) return null;
+    return arr;
+  }catch(e){ return null; }
+}
+
+function salvarCustos(){
+  const custos = [];
+  document.querySelectorAll('[data-kind="custo"]').forEach((inp, i)=>{
+    const v = Math.max(0, parseFloat(inp.value||"0"));
+    custos.push({ nome: PRODUTOS[i].nome, custo: v });
+  });
+  localStorage.setItem("custos_agua_massoni", JSON.stringify(custos));
+}
+
+function restaurarPadrao(){
+  localStorage.removeItem("custos_agua_massoni");
+  location.reload();
+}
+
+const PRODUTOS = lerCustosSalvos() ?? PRODUTOS_DEFAULT;
+
+/* ====== Monta tabela ====== */
+function criaLinha(prod, idx){
+  const tr = document.createElement("tr");
+
+  const tdNome = document.createElement("td");
+  tdNome.textContent = prod.nome;
+
+  const tdCusto = document.createElement("td");
+  const inCusto = document.createElement("input");
+  inCusto.type="number"; inCusto.step="0.01"; inCusto.min="0";
+  inCusto.value = prod.custo.toFixed(2);
+  inCusto.setAttribute("data-kind","custo");
+  inCusto.addEventListener("input", atualizar);
+  tdCusto.appendChild(inCusto);
+
+  const tdQtd = document.createElement("td");
+  const inQtd = document.createElement("input");
+  inQtd.type="number"; inQtd.step="1"; inQtd.min="0"; inQtd.placeholder="0";
+  inQtd.setAttribute("data-kind","qtd");
+  inQtd.addEventListener("input", atualizar);
+  tdQtd.appendChild(inQtd);
+
+  const tdTotal = document.createElement("td");
+  tdTotal.className = "row-total";
+  tdTotal.textContent = BRL.format(0);
+
+  tr.append(tdNome, tdCusto, tdQtd, tdTotal);
+  return tr;
+}
+
+PRODUTOS.forEach((p,i)=> elBody.appendChild(criaLinha(p,i)));
+
+/* ====== Máscara BRL p/ “Valor pago” ====== */
+function maskBRLFromDigits(el){
+  const digits = (el.value.match(/\d+/g) || []).join("");
+  const cents = digits === "" ? 0 : parseInt(digits, 10);
+  const value = cents / 100;
+  el.dataset.numeric = value.toString();
+  el.value = BRL.format(value);
+  return value;
+}
+
+function parseFromMaskedBRL(el){
+  if (el.dataset.numeric !== undefined) return parseFloat(el.dataset.numeric || "0");
+  const raw = (el.value || "").replace(/[^\d,.-]/g,"").replace(/\./g,"").replace(",",".");
+  const n = parseFloat(raw);
+  return isNaN(n) ? 0 : n;
+}
+
+elPago.addEventListener("input", ()=>{
+  maskBRLFromDigits(elPago);
+  atualizar();
+});
+elPago.addEventListener("blur", ()=>{
+  maskBRLFromDigits(elPago);
+  atualizar();
+});
+
+/* ====== Cálculo ====== */
+function atualizar(){
+  let totalCompra = 0;
+  let itens = 0;
+  const linhas = elBody.querySelectorAll("tr");
+
+  linhas.forEach((tr)=>{
+    const custo = Math.max(0, parseFloat(tr.querySelector('[data-kind="custo"]').value || "0"));
+    const qtd   = Math.max(0, parseInt(tr.querySelector('[data-kind="qtd"]').value || "0", 10));
+    const subtotal = custo * qtd;
+    tr.querySelector(".row-total").textContent = BRL.format(subtotal);
+    totalCompra += subtotal;
+    itens += qtd;
+  });
+
+  elTotalCompra.textContent = BRL.format(totalCompra);
+  elQtdTotal.textContent = itens.toString();
+
+  const ticket = itens > 0 ? totalCompra / itens : 0;
+  elTicket.textContent = BRL.format(ticket);
+
+  const pago = parseFromMaskedBRL(elPago);
+  const saldo = +(totalCompra - pago).toFixed(2);
+
+  elSaldo.textContent = BRL.format(Math.abs(saldo));
+
+  if (pago === 0){
+    elKSaldo.classList.remove("ok","warn");
+    elStatusMsg.textContent = "Digite o valor pago para ver o saldo.";
+  } else if (saldo > 0){
+    elKSaldo.classList.add("warn"); elKSaldo.classList.remove("ok");
+    elStatusMsg.textContent = "(Devendo)";
+  } else if (saldo === 0){
+    elKSaldo.classList.add("ok"); elKSaldo.classList.remove("warn");
+    elStatusMsg.textContent = "Compra quitada.";
+  } else { // saldo < 0
+    elKSaldo.classList.add("ok"); elKSaldo.classList.remove("warn");
+    elStatusMsg.textContent = "(Saldo na casa)";
+  }
+}
+
+/* ====== Botões ====== */
+document.getElementById("salvar").addEventListener("click", ()=>{ salvarCustos(); btnFlash(event.target); });
+document.getElementById("limpar").addEventListener("click", ()=>{
+  document.querySelectorAll('[data-kind="qtd"]').forEach(i=>i.value="");
+  elPago.value=""; elPago.dataset.numeric="0";
+  atualizar(); btnFlash(event.target);
+});
+document.getElementById("reset").addEventListener("click", ()=>{ restaurarPadrao(); });
+document.getElementById("btnWhats").addEventListener("click", enviarWhats);
+
+/* Ctrl/Cmd+S salva custos */
+document.addEventListener("keydown",(e)=>{
+  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==="s"){
+    e.preventDefault(); salvarCustos(); btnFlash(document.getElementById("salvar"));
+  }
+});
+
+function btnFlash(btn){
+  const old = btn.textContent;
+  btn.textContent = "✔ Ok";
+  setTimeout(()=> btn.textContent = old, 900);
+}
+
+/* ====== WhatsApp ====== */
+function montarResumo(){
+  let linhas = [];
+  linhas.push("*Resumo de compra de águas*");
+  linhas.push("");
+
+  let totalCompra = 0;
+  const linhasTabela = elBody.querySelectorAll("tr");
+  linhas.push("*Itens:*");
+  linhasTabela.forEach((tr)=>{
+    const nome  = tr.children[0].innerText.trim();
+    const custo = parseFloat(tr.querySelector('[data-kind="custo"]').value || "0");
+    const qtd   = parseInt(tr.querySelector('[data-kind="qtd"]').value || "0", 10);
+    if(qtd>0){
+      const subtotal = custo*qtd;
+      totalCompra += subtotal;
+      linhas.push(`• ${nome} — qtd ${qtd} × ${BRL.format(custo)} = *${BRL.format(subtotal)}*`);
+    }
+  });
+
+  linhas.push("");
+  linhas.push(`*Total da compra:* ${BRL.format(totalCompra)}`);
+  const pago = parseFromMaskedBRL(elPago);
+  const saldo = +(totalCompra - pago).toFixed(2);
+  linhas.push(`*Pago em dinheiro:* ${BRL.format(pago)}`);
+
+  // Etiquetas conforme solicitação
+  if (saldo > 0){
+    linhas.push(`*Saldo pendente:* ${BRL.format(saldo)} (Devendo)`);
+  } else if (saldo === 0){
+    linhas.push(`*Saldo pendente:* R$ 0,00 (Compra quitada)`);
+  } else {
+    linhas.push(`*Saldo pendente:* ${BRL.format(Math.abs(saldo))} (Saldo na casa)`);
+  }
+
+  const obs = (elObs.value || "").trim();
+  if(obs){
+    linhas.push("");
+    linhas.push("*Observações:*");
+    linhas.push(obs);
+  }
+  linhas.push("");
+  const agora = new Date();
+  linhas.push(`_${agora.toLocaleString('pt-BR')}_`);
+
+  return linhas.join("%0A");
+}
+
+function enviarWhats(){
+  const texto = montarResumo();
+  const url = `https://wa.me/${WHATS_NUMBER}?text=${texto}`;
+  window.open(url, "_blank");
+}
+
+/* inicial */
+maskBRLFromDigits(elPago); // mostra R$ 0,00
+atualizar();
+</script>
+</body>
+</html>
